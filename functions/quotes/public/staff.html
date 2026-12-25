@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quotes</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --soft: #59636e; --line: #d5dae0; --main: #0b5cad; --on-main: #fff; --good: #1a6b35; --bad: #a8261c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14171b; --card: #1e2227; --text: #e9ecef; --soft: #a5afb9; --line: #3a4149; --main: #7ab8ff; --on-main: #0c1a29; --good: #7dd696; --bad: #ff9d94; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+main { margin: 0 auto; padding: 16px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+h1 { font-size: 1.5rem; margin: 8px 0; line-height: 1.25; } h2 { font-size: 1.15rem; margin: 0 0 12px; }
+label { display: block; font-weight: 600; margin: 12px 0 0; }
+input, textarea { display: block; width: 100%; font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: 1px solid var(--soft); border-radius: 6px; padding: 10px; margin-top: 4px; min-height: 44px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--main); background: transparent; color: var(--main); cursor: pointer; }
+button.main { background: var(--main); color: var(--on-main); } button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.soft { color: var(--soft); } .good { color: var(--good); } .bad { color: var(--bad); } .num { text-align: right; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; } .message { min-height: 1.5em; margin: 12px 0 0; }
+main { max-width: 960px; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 12px 0 0; padding: 8px 0 0; min-width: 0; display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+legend { font-weight: 600; padding: 8px 0 0; } fieldset .wide { grid-column: 1 / -1; } fieldset label { margin: 0; }
+.half { flex: 1 1 200px; } article { border-top: 1px solid var(--line); padding: 12px 0; }
+article h3 { font-size: 1rem; margin: 0; } article p { margin: 4px 0; } #link { font-family: ui-monospace, monospace; }
+@media (min-width: 720px) { fieldset { grid-template-columns: 4fr 1fr 1.3fr auto; align-items: end; } fieldset .wide { grid-column: auto; } legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Quotes</h1>
+<section id="login">
+  <form id="key-form"><label>Staff key <input id="key" type="password" autocomplete="current-password" required></label>
+  <p><button class="main">Open</button></p><p class="message bad" id="key-message" role="alert"></p></form>
+</section>
+<div id="app" hidden>
+<section id="done" hidden>
+  <h2>The link is ready</h2>
+  <label>Private link for the customer <input id="link" readonly></label>
+  <p><button id="copy" type="button">Copy link</button> <span id="copied" role="status"></span></p>
+  <p class="soft">Send it yourself, for example by email or chat. It is shown only now: the app keeps no copy. Anyone who has the link can see and answer the quote.</p>
+</section>
+<section>
+  <h2 id="form-title" tabindex="-1">New quote</h2>
+  <form id="form">
+    <div class="row">
+      <label class="half">Customer <input id="customer" maxlength="200" required></label>
+      <label class="half">Title <input id="title" maxlength="200" required></label>
+    </div>
+    <div id="lines"></div>
+    <p><button id="add" type="button">Add a line</button></p>
+    <div class="row">
+      <label class="half">Tax in percent <input id="tax" inputmode="decimal" value="0" required></label>
+      <label class="half">Valid until (included) <input id="valid" type="date" required></label>
+    </div>
+    <p id="totals" role="status"></p>
+    <div class="row"><button type="submit" value="preview">Check total</button><button class="main" type="submit" value="create" id="create">Create link</button><button id="cancel" type="button" hidden>Cancel</button></div>
+    <p class="message bad" id="message" role="alert"></p>
+    <p class="soft">A quote cannot be changed after this. A change makes a new version with a new link.</p>
+  </form>
+</section>
+<section>
+  <h2>All quotes</h2>
+  <div id="list"></div>
+  <p class="row"><button id="newer" type="button">Newer</button><button id="older" type="button">Older</button><button id="reload" type="button">Reload</button></p>
+</section>
+<section>
+  <h2>Export accepted quotes</h2>
+  <form id="export"><div class="row"><label class="half">From <input id="from" type="date"></label><label class="half">To <input id="to" type="date"></label><button>Download CSV</button></div>
+  <p class="message bad" id="export-message" role="alert"></p></form>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const base = location.pathname.replace(/\/$/, '');
+let key = sessionStorage.getItem('staff-key') || '';
+let page = 1;
+let replacing = null; // { id, version } while a new version is written
+let request = null; // The ID stays the same when the same quote is sent again
+
+const el = (tag, props, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+
+async function call(path, body) {
+  let res;
+  try {
+    res = await fetch(base + path, body
+      ? { method: 'POST', headers: { 'x-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { headers: { 'x-api-key': key } });
+  } catch {
+    throw new Error('No connection. Please try again.');
+  }
+  if (res.ok && /csv/.test(res.headers.get('content-type'))) return res.blob();
+  // Catalyst itself can answer before the function runs, and then not with JSON.
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error?.message || 'Too busy, or something went wrong. Please try again in a moment.');
+  return data;
+}
+
+function addLine(line = { description: '', quantity: '1', unit_price: '' }) {
+  const field = (name, text, props) => el('label', { className: name === 'description' ? 'wide' : '' }, text, el('input', { name, value: line[name], required: true, ...props }));
+  const row = el('fieldset', {}, el('legend', { textContent: 'Line' }), field('description', 'Description', { maxLength: 200 }),
+    field('quantity', 'Quantity', { inputMode: 'decimal' }), field('unit_price', 'Price each', { inputMode: 'decimal' }));
+  row.append(el('button', { type: 'button', className: 'wide', textContent: 'Remove', onclick: () => { if ($('lines').children.length > 1) row.remove(); } }));
+  $('lines').append(row);
+}
+
+const readForm = () => ({
+  customer: $('customer').value, title: $('title').value, tax_percent: $('tax').value.trim(), valid_until: $('valid').value,
+  lines: [...$('lines').children].map((row) => Object.fromEntries([...row.querySelectorAll('input')].map((i) => [i.name, i.value.trim()]))),
+});
+
+function fill(q) {
+  $('customer').value = q ? q.customer : '';
+  $('title').value = q ? q.title : '';
+  $('tax').value = q ? q.tax_percent : '0';
+  $('valid').value = q ? q.valid_until : '';
+  $('lines').replaceChildren();
+  if (q) q.lines.forEach(addLine); else addLine();
+  replacing = q ? { id: q.quote_id, version: q.version } : null;
+  $('form-title').textContent = q ? 'New version of ' + q.quote_id : 'New quote';
+  $('cancel').hidden = !q;
+  $('create').textContent = q ? 'Replace and create new link' : 'Create link';
+  $('totals').textContent = $('message').textContent = '';
+}
+
+async function loadList() {
+  const { quotes, more } = await call('/api/quotes?page=' + page);
+  $('newer').hidden = page === 1;
+  $('older').hidden = !more;
+  $('list').replaceChildren(...(quotes.length ? quotes.map(entry) : [el('p', { textContent: 'No quotes yet.' })]));
+}
+
+function entry(q) {
+  const box = el('article', {},
+    el('h3', { textContent: q.title + ', ' + q.customer }),
+    el('p', { className: 'soft', textContent: q.quote_id + ' version ' + q.version + ', created ' + q.created_at + ', valid until ' + q.valid_until }),
+    el('p', {}, el('strong', { className: q.state === 'accepted' ? 'good' : q.state === 'open' ? '' : 'bad', textContent: q.state[0].toUpperCase() + q.state.slice(1) }),
+      ' ' + q.currency + ' ' + q.total + (q.decided ? ', ' + q.decided.decision + ' by ' + q.decided.by + ' on ' + q.decided.at : '')));
+  if (q.decided && q.decided.note) box.append(el('p', { textContent: 'Message: ' + q.decided.note }));
+  if (q.can_replace) {
+    box.append(el('button', { type: 'button', textContent: 'New version', onclick: () => { fill(q); $('form-title').focus(); } }));
+  }
+  return box;
+}
+
+const guard = (id, work) => async (event) => {
+  if (event) event.preventDefault();
+  $(id).textContent = '';
+  try { await work(event); } catch (err) { $(id).textContent = err.message; }
+};
+
+$('form').addEventListener('submit', guard('message', async (event) => {
+  const quote = readForm();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    if (button.value === 'preview') {
+      const t = await call('/api/preview', quote);
+      $('totals').textContent = 'Subtotal ' + t.subtotal + ', tax ' + t.tax + ', total ' + t.currency + ' ' + t.total;
+      return;
+    }
+    const target = replacing ? '/api/quotes/' + replacing.id + '/versions' : '/api/quotes';
+    const body = { ...quote, ...(replacing && { version: replacing.version }) };
+    const text = target + JSON.stringify(body);
+    if (!request || request.text !== text) request = { text, id: crypto.randomUUID() };
+    const answer = await call(target, { ...body, request_id: request.id });
+    request = null;
+    fill();
+    $('done').hidden = !answer.link_path;
+    $('copied').textContent = '';
+    if (answer.link_path) { $('link').value = location.origin + base + answer.link_path; $('link').focus(); }
+    page = 1;
+    await loadList();
+    if (!answer.link_path) throw new Error('This quote was already saved, but its link could not be shown. Make a new version to get a new link.');
+  } finally {
+    button.disabled = false;
+  }
+}));
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('link').value); $('copied').textContent = 'Copied'; } catch { $('link').select(); $('copied').textContent = 'Press Ctrl or Cmd and C'; }
+};
+$('add').onclick = () => { if ($('lines').children.length < 30) addLine(); };
+$('cancel').onclick = () => fill();
+$('newer').onclick = guard('message', () => { page -= 1; return loadList(); });
+$('older').onclick = guard('message', () => { page += 1; return loadList(); });
+$('reload').onclick = guard('message', loadList);
+$('export').addEventListener('submit', guard('export-message', async () => {
+  const blob = await call('/api/accepted.csv?from=' + $('from').value + '&to=' + $('to').value);
+  const url = URL.createObjectURL(blob);
+  el('a', { href: url, download: 'accepted-quotes.csv' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}));
+async function start() {
+  await loadList();
+  sessionStorage.setItem('staff-key', key);
+  $('login').hidden = true;
+  $('app').hidden = false;
+}
+$('key-form').addEventListener('submit', guard('key-message', () => { key = $('key').value; return start(); }));
+fill();
+if (key) start().catch(() => { sessionStorage.removeItem('staff-key'); });
+</script>
+</body>
+</html>

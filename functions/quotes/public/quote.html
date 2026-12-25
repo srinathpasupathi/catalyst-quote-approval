@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your quote</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --soft: #59636e; --line: #d5dae0; --main: #0b5cad; --on-main: #fff; --good: #1a6b35; --bad: #a8261c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14171b; --card: #1e2227; --text: #e9ecef; --soft: #a5afb9; --line: #3a4149; --main: #7ab8ff; --on-main: #0c1a29; --good: #7dd696; --bad: #ff9d94; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+main { margin: 0 auto; padding: 16px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+h1 { font-size: 1.5rem; margin: 8px 0; line-height: 1.25; } h2 { font-size: 1.15rem; margin: 0 0 12px; }
+label { display: block; font-weight: 600; margin: 12px 0 0; }
+input, textarea { display: block; width: 100%; font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: 1px solid var(--soft); border-radius: 6px; padding: 10px; margin-top: 4px; min-height: 44px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--main); background: transparent; color: var(--main); cursor: pointer; }
+button.main { background: var(--main); color: var(--on-main); } button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+.soft { color: var(--soft); } .good { color: var(--good); } .bad { color: var(--bad); } .num { text-align: right; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; } .message { min-height: 1.5em; margin: 12px 0 0; }
+main { max-width: 640px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+li .soft { grid-column: 1; font-size: .9rem; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; padding: 12px 0 0; border-top: 2px solid var(--line); }
+dd { margin: 0; } .total { font-size: 1.25rem; font-weight: 700; }
+.choices { display: grid; gap: 12px; margin-top: 16px; }
+.state { font-size: 1.1rem; font-weight: 600; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<noscript><section>This page needs JavaScript to show your quote.</section></noscript>
+<p id="loading" role="status">Loading your quote.</p>
+<div id="content" hidden>
+  <p class="soft" id="from"></p>
+  <h1 id="title" tabindex="-1"></h1>
+  <section id="notice" role="status"><p class="state" id="state"></p><p id="detail"></p></section>
+  <section id="quote" aria-labelledby="lines-title">
+    <h2 id="lines-title"></h2>
+    <ul id="lines"></ul>
+    <dl>
+      <dt>Subtotal</dt><dd class="num" id="subtotal"></dd>
+      <dt id="tax-name"></dt><dd class="num" id="tax"></dd>
+      <dt class="total">Total</dt><dd class="num total" id="total"></dd>
+    </dl>
+    <p class="soft" id="valid"></p>
+  </section>
+  <section id="answer">
+    <h2>Your answer</h2>
+    <form id="form">
+      <label>Your name <input id="name" autocomplete="name" maxlength="100" required></label>
+      <label>Message (optional) <textarea id="note" rows="2" maxlength="500"></textarea></label>
+      <div class="choices">
+        <button class="main" id="accept" type="submit" value="accepted"></button>
+        <button id="decline" type="submit" value="declined">Decline</button>
+      </div>
+      <p class="message bad" id="message" role="alert"></p>
+    </form>
+    <p class="soft">Your answer is final for this version. We save your name, message, answer and the time. This is a record of a click. It is not a qualified electronic signature.</p>
+  </section>
+</div>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const base = location.pathname.replace(/\/q\/?$/, '');
+let token = '';
+
+async function call(path, body) {
+  const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // Catalyst itself can answer before the function runs, and then not with JSON.
+  const data = await res.json().catch(() => ({}));
+  // 409 also carries the quote: somebody was faster, or it has expired.
+  if (!data.quote_id && !data.quote) throw new Error(data.error?.message || 'Too busy, or something went wrong. Please try again in a moment.');
+  return data;
+}
+
+function show(q) {
+  const money = (text) => q.currency + ' ' + text.replace(/\B(?=(\d{3})+(?!\d))(?=.*\.)/g, ',');
+  $('loading').hidden = true;
+  $('content').hidden = false;
+  $('from').textContent = 'Quote from ' + q.business;
+  $('title').textContent = q.title || 'Quote ' + q.quote_id;
+  document.title = 'Quote from ' + q.business;
+  const d = q.decided;
+  const [state, detail] = {
+    open: ['', ''],
+    expired: ['This quote has expired.', 'It was valid until ' + q.valid_until + '. Ask ' + q.business + ' for a new one.'],
+    replaced: ['This quote was replaced by a newer version.', 'You can no longer answer this one. Ask ' + q.business + ' for the new link.'],
+    accepted: ['Accepted', d && 'By ' + d.by + ' on ' + d.at + ' (' + q.time_zone + ').'],
+    declined: ['Declined', d && 'By ' + d.by + ' on ' + d.at + ' (' + q.time_zone + ').'],
+  }[q.state];
+  $('notice').hidden = q.state === 'open';
+  $('state').textContent = state;
+  $('state').className = 'state ' + (q.state === 'accepted' ? 'good' : 'bad');
+  $('detail').textContent = detail;
+  $('answer').hidden = q.state !== 'open';
+  $('quote').hidden = q.state === 'replaced';
+  if (q.state === 'replaced') return;
+  $('lines-title').textContent = q.quote_id + ', version ' + q.version + ', for ' + q.customer;
+  $('lines').replaceChildren(...q.lines.map((line) => {
+    const item = document.createElement('li');
+    const add = (text, name) => { const s = document.createElement('span'); s.textContent = text; s.className = name; item.append(s); };
+    add(line.description, '');
+    add(money(line.amount), 'num');
+    add(line.quantity + ' x ' + money(line.unit_price), 'soft');
+    return item;
+  }));
+  $('subtotal').textContent = money(q.subtotal);
+  $('tax-name').textContent = 'Tax (' + q.tax_percent + '%)';
+  $('tax').textContent = money(q.tax);
+  $('total').textContent = money(q.total);
+  $('valid').textContent = 'Valid until the end of ' + q.valid_until + ' (' + q.time_zone + ').';
+  $('accept').textContent = 'Accept ' + money(q.total);
+}
+
+// Loading the page only reads the quote. Only the buttons below answer it.
+async function load() {
+  const mine = token = location.hash.slice(1);
+  document.title = 'Your quote';
+  $('content').hidden = true;
+  $('loading').hidden = false;
+  $('loading').textContent = 'Loading your quote.';
+  try {
+    const quote = await call('/api/view', { token: mine });
+    // Another link was opened in this tab in the meantime: the buttons must match what is shown.
+    if (mine === token) show(quote);
+  } catch (err) {
+    if (mine === token) $('loading').textContent = err instanceof TypeError ? 'No connection. Please reload the page.' : err.message;
+  }
+}
+
+$('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const mine = token;
+  const buttons = [$('accept'), $('decline')];
+  buttons.forEach((b) => { b.disabled = true; });
+  $('message').textContent = '';
+  try {
+    const { quote } = await call('/api/decide', { token: mine, decision: event.submitter.value, name: $('name').value, note: $('note').value });
+    if (mine === token) { show(quote); $('title').focus(); }
+  } catch (err) {
+    $('message').textContent = err instanceof TypeError ? 'No connection. Your answer may not have been saved. Please try again.' : err.message;
+  }
+  buttons.forEach((b) => { b.disabled = false; });
+});
+addEventListener('hashchange', load);
+load();
+</script>
+</body>
+</html>

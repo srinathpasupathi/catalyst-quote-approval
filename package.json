@@ -1,0 +1,13 @@
+{
+  "name": "catalyst-quote-approval",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quotes that customers accept or decline by link, on Catalyst by Zoho",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm ci --prefix functions/quotes",
+    "dev": "node dev/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}

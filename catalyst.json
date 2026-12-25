@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "targets": ["quotes"],
+    "ignore": [],
+    "source": "functions"
+  }
+}

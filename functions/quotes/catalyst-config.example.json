@@ -1,0 +1,14 @@
+{
+  "deployment": {
+    "name": "quotes",
+    "stack": "node24",
+    "type": "advancedio",
+    "env_variables": {
+      "STAFF_KEY": "replace-me",
+      "BUSINESS_NAME": "Your business",
+      "CURRENCY": "USD",
+      "TIME_ZONE": "America/New_York"
+    }
+  },
+  "execution": { "main": "index.js" }
+}
