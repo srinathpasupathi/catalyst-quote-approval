@@ -27,7 +27,7 @@
 - By default, a table takes two unique Var Char columns (support can raise this on request). `QuoteVersions` uses both, so `link_hash` is not unique. `store.js` refuses two matches.
 - Integers come back from Data Store as strings. `store.js` converts them.
 - `=` in ZCQL ignores case, but a unique column does not. IDs and hashes here have one spelling each.
-- By default, a SELECT returns at most 300 rows by default and a query has at most five WHERE conditions by default. The first row in `LIMIT` is number 1.
+- By default, a SELECT returns at most 300 rows and a query has at most five WHERE conditions. The first row in `LIMIT` is number 1.
 - The function gets the path after `/server/quotes`.
 
 ## Do not change
