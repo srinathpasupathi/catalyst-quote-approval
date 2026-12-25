@@ -1,8 +1,10 @@
 # Quote approval by private link on Catalyst by Zoho
 
-Send a customer a quote as a private link and let them accept or decline it on their phone, built with a serverless function and Data Store on [Catalyst by Zoho](https://catalyst.zoho.com/).
+Send a customer a quote as a private link and let them accept or decline it on their phone, built with a function and Data Store on [Catalyst by Zoho](https://catalyst.zoho.com/).
 
 I work on Catalyst at Zoho. This is my own example, not an official Zoho product.
+
+**About Catalyst by Zoho:** it is an [agent-ready, full-stack cloud](https://catalyst.zoho.com/). One project brings front-end hosting, functions, app hosting, databases, file storage, sign-in, jobs, events and AI services. Coding agents can work with it through [agent skills](https://catalyst.zoho.com/catalyst-agent-skills.html), an [MCP server](https://docs.catalyst.zoho.com/en/ai-toolkit/catalyst-mcp-server/overview/) and a [CLI mode without prompts](https://docs.catalyst.zoho.com/en/ai-toolkit/ni-cli/motivation/).
 
 It is for a small business. Staff write a quote with lines, tax and an expiry date, and send the link themselves. The customer sees the quote and answers with their name. Staff see the state of each quote and export the accepted ones as CSV.
 
